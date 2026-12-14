@@ -4028,7 +4028,7 @@ body {
   font: inherit;
   font-size: 14px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--ink-60);
   cursor: pointer;
   transition: background 0.2s, color 0.2s, box-shadow 0.2s;
 }
@@ -4905,6 +4905,7 @@ body {
 .pub-retry {
   display: block;
   margin-top: 6px;
+  white-space: nowrap;
 }
 
 /* A newer version of the site is out: offer a reload */
