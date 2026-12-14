@@ -35,11 +35,11 @@ writeFileSync(
 writeFileSync(new URL('index.html', dist), index.replace('</head>', `    <link rel="canonical" href="${SITE}" />\n  </head>`))
 writeFileSync(new URL('404.html', dist), index)
 
-// for search engines: what may be read, and the public pages
+// for search engines: what may be read, and the public pages (not /links/: it asks to stay out of search)
 writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`)
 writeFileSync(
   new URL('sitemap.xml', dist),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', 'book/', 'links/'].map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', 'book/'].map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
 )
 // a domain of the company's own: GitHub Pages serves the site there
 const host = new URL(SITE).hostname

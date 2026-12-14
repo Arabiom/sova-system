@@ -4028,7 +4028,7 @@ body {
   font: inherit;
   font-size: 14px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--ink-60);
   cursor: pointer;
   transition: background 0.2s, color 0.2s, box-shadow 0.2s;
 }
@@ -4905,6 +4905,7 @@ body {
 .pub-retry {
   display: block;
   margin-top: 6px;
+  white-space: nowrap;
 }
 
 /* A newer version of the site is out: offer a reload */
@@ -5359,4 +5360,94 @@ body {
 .advisor-details {
   max-width: 520px;
   white-space: normal;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Typography v7 — the system reads like the public site: IBM Plex Sans Arabic for all text,
+   Reem Kufi kept for the big titles only (it is hard to read small). Arabic letters must
+   join, so no letter-spacing on Arabic text, and nothing smaller than 11px.
+   ═══════════════════════════════════════════════════════════════ */
+.panel-title,
+.modal-title,
+.section-label,
+.emp-title h2 {
+  font-family: var(--font);
+}
+.page-title {
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.panel-title {
+  font-size: 15px;
+}
+.section-label {
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+/* a group's heading stands apart from the cards above it */
+:is(.grid-4, .grid-3, .grid-2) + .section-label {
+  margin-top: 28px;
+}
+.nav-section {
+  font-size: 11.5px;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.5);
+}
+.tiny,
+.stat-card-hint,
+.progress-row-sub,
+.progress-row-value div,
+.table-compact th,
+.sidebar-tagline,
+.sidebar-company-cr,
+.nav-desc,
+.nav-badge,
+.sidebar-user-email,
+.topbar-date .muted,
+.ex-card-city,
+.wa-time,
+.wa-last,
+.tab-count,
+.site-name,
+.wa-bubble-time,
+.panel-subtitle {
+  font-size: 11.5px;
+}
+.nav-new {
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .pin-num {
+    font-size: 11px;
+  }
+}
+[dir='rtl'] .splash-text,
+[dir='rtl'] .sidebar-tagline,
+[dir='rtl'] .login-sub,
+[dir='rtl'] .ex-card-city,
+[dir='rtl'] .file-hero-kicker,
+[dir='rtl'] .table th {
+  letter-spacing: 0;
+}
+/* amounts and counts line up in columns and do not jump as they change */
+.table td,
+.stat-card-value,
+.progress-row-value {
+  font-variant-numeric: tabular-nums;
+}
+/* phones: the top bar keeps one line — the page's own heading below already says the rest */
+@media (max-width: 700px) {
+  .topbar-title-wrap > div:last-child {
+    min-width: 0;
+  }
+  .topbar-title {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-sub {
+    display: none;
+  }
 }

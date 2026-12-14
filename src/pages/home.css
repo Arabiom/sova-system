@@ -6,7 +6,7 @@
   --n3: #222d52;
   --o: #e8702a;
   --o2: #ff8a45;
-  --od: #b8510f; /* deeper orange: readable on cream */
+  --od: #a8470a; /* deeper orange: readable on cream (contrast 5:1) */
   --iv: #f4eee4;
   --iv2: #faf6ef;
   --mist: #b4bcd2;
@@ -1277,7 +1277,8 @@
 
 /* footer */
 .h-foot {
-  padding: 30px 0 34px;
+  /* room at the bottom so the floating WhatsApp button never covers the last links */
+  padding: 30px 0 calc(96px + env(safe-area-inset-bottom, 0px));
   background: #0b1024;
   color: var(--mist);
   font-size: 14px;

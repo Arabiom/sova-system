@@ -115,12 +115,12 @@ export default function PublicBooking() {
       <div className="login-glow login-glow-b" />
       <LanguageSwitch className="login-lang" />
 
-      <div className="pub-box slide-in">
+      <main className="pub-box slide-in">
         <div className="login-brand pub-brand">
           <Link to="/" title={tr('موقع الشركة')}>
             <img className="login-logo" src={COMPANY.logoLight} alt={COMPANY.nameEn} />
           </Link>
-          <div className="pub-headline">{tr('احجز مساحتك في معارض {0}', [COMPANY.brand])}</div>
+          <h1 className="pub-headline">{tr('احجز مساحتك في معارض {0}', [COMPANY.brand])}</h1>
           <div className="login-sub">{tr('أرسل طلب حجز أو استفسار، ويتواصل معك فريقنا في أقرب وقت')}</div>
         </div>
 
@@ -235,7 +235,7 @@ export default function PublicBooking() {
         <div className="login-cr center pub-legal">
           {tr(COMPANY.legalName)} • {tr(COMPANY.cr)}
         </div>
-      </div>
+      </main>
     </div>
   )
 }
