@@ -20,6 +20,10 @@ export async function listPayments(columns = '*', { includePending = false } = {
   return includePending ? rows : rows.filter(isConfirmed)
 }
 
+/** One participant's payments (confirmed and waiting), newest first. */
+export const listExhibitorPayments = (exhibitorId) =>
+  unwrap(table().select('*').eq('exhibitor_id', exhibitorId).order('date', { ascending: false }).order('created_at', { ascending: false }))
+
 /** Stored amount: refunds are negative, everything else positive (whatever sign was typed). */
 export const signedAmount = (type, amount) => (type === REFUND_TYPE ? -1 : 1) * Math.abs(num(amount))
 

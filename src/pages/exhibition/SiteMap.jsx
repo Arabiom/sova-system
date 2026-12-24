@@ -5,6 +5,7 @@ import { placeSite, setSiteTier } from '../../api/exhibitionFile.js'
 import { mapUrl } from '../../api/maps.js'
 import Button from '../../components/Button.jsx'
 import Panel from '../../components/Panel.jsx'
+import ParticipantMoney from '../../components/ParticipantMoney.jsx'
 import PaymentForm from '../../components/PaymentForm.jsx'
 import { useCan } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
@@ -25,7 +26,7 @@ const ZOOMS = [1, 1.5, 2, 3]
 const cls = (status) => `pin-${status.replace(/\s/g, '-')}`
 
 /** What a pinned site shows on hover / tap: the site, and who booked it. */
-function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, onPay, onRegister, onClose }) {
+function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, onPay, onMoney, onRegister, onClose }) {
   const remaining = holder ? Math.max(0, num(holder.contract) - num(holder.paid)) : 0
   // On a phone it opens as a bottom sheet. On a wider screen it floats beside the pin, kept whole
   // inside the window. Either way it lives outside the map frame (which would cut it off) and the
@@ -130,6 +131,11 @@ function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, 
             {tr('💳 تسجيل دفعة')}
           </Button>
         )}
+        {onMoney && holder && (
+          <Button size="sm" variant="outline" onClick={onMoney}>
+            {tr('💰 تعديل العقد والمدفوع')}
+          </Button>
+        )}
         {canBook && (
           <Button size="sm" variant={holder && !(onPay && remaining > 0.0005) ? 'primary' : 'outline'} onClick={onBook}>
             {holder ? tr('✏️ تعديل الحجز') : tr('+ حجز لمشارك مسجّل')}
@@ -165,6 +171,8 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
   const [aligning, setAligning] = useState(false)
   const canPay = useCan('payments.write') && money
   const [paying, setPaying] = useState(null) // exhibitor id
+  const [editingMoney, setEditingMoney] = useState(null) // exhibitor id
+  const canMoney = useCan('data.write') && money
 
   const byId = new Map(exhibitors.map((e) => [e.id, e]))
   const all = sites.map((s) => {
@@ -390,6 +398,14 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
                     }
                   : null
               }
+              onMoney={
+                canMoney
+                  ? () => {
+                      setActive(null)
+                      setEditingMoney(current.holder.id)
+                    }
+                  : null
+              }
               onRegister={() => navigate(`/register?exhibition=${current.exhibition_id}&site=${current.id}`)}
               onClose={() => setActive(null)}
             />
@@ -397,6 +413,16 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
         </div>
       </div>
 
+      {editingMoney && exhibitors.some((e) => e.id === editingMoney) && (
+        <ParticipantMoney
+          exhibitor={exhibitors.find((e) => e.id === editingMoney)}
+          onClose={() => setEditingMoney(null)}
+          onSaved={() => {
+            setEditingMoney(null)
+            onChanged()
+          }}
+        />
+      )}
       {paying && (
         <PaymentForm
           exhibitors={exhibitors}
