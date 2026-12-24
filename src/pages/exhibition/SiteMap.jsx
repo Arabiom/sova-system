@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { placeSite, setSiteTier } from '../../api/exhibitionFile.js'
 import { mapUrl } from '../../api/maps.js'
 import Button from '../../components/Button.jsx'
 import Panel from '../../components/Panel.jsx'
+import PaymentForm from '../../components/PaymentForm.jsx'
+import { useCan } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { COMPANY } from '../../lib/constants.js'
 import { formatOMR, num } from '../../lib/format.js'
@@ -23,14 +25,48 @@ const ZOOMS = [1, 1.5, 2, 3]
 const cls = (status) => `pin-${status.replace(/\s/g, '-')}`
 
 /** What a pinned site shows on hover / tap: the site, and who booked it. */
-function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, onRegister, onClose }) {
-  const flipX = site.map_x > 55
-  const flipY = site.map_y > 62
+function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, onPay, onRegister, onClose }) {
   const remaining = holder ? Math.max(0, num(holder.contract) - num(holder.paid)) : 0
-  // On a phone it opens as a bottom sheet, outside the page (whose animation would trap it).
+  // On a phone it opens as a bottom sheet. On a wider screen it floats beside the pin, kept whole
+  // inside the window. Either way it lives outside the map frame (which would cut it off) and the
+  // page (whose animation would trap a fixed box).
   const sheet = window.matchMedia?.('(max-width: 600px)').matches
+  const ref = useRef(null)
+  const [pos, setPos] = useState(null)
+  useLayoutEffect(() => {
+    if (sheet) return undefined
+    const place = () => {
+      const pin = document.querySelector(`[data-site="${site.id}"]`)
+      const el = ref.current
+      if (!pin || !el) return
+      const r = pin.getBoundingClientRect()
+      const w = el.offsetWidth
+      const h = el.offsetHeight
+      const gap = 10
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      // Beside the pin (the side with room), vertically centred on it, then clamped into view.
+      let left = r.right + gap
+      if (left + w > vw - 8) left = r.left - gap - w
+      left = Math.min(Math.max(8, left), Math.max(8, vw - w - 8))
+      const top = Math.min(Math.max(8, r.top + r.height / 2 - h / 2), Math.max(8, vh - h - 8))
+      setPos((p) => (p && p.left === left && p.top === top ? p : { left, top }))
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [sheet, site.id, holder, status])
   const card = (
-    <div className={`pin-card ${flipX ? 'flip-x' : ''} ${flipY ? 'flip-y' : ''}`} style={sheet ? undefined : { left: `${site.map_x}%`, top: `${site.map_y}%` }} onClick={(e) => e.stopPropagation()}>
+    <div
+      ref={ref}
+      className={`pin-card ${sheet ? '' : 'pin-card-float'}`}
+      style={sheet ? undefined : pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="pin-card-head">
         <strong>{tr('الموقع {0}', [site.number])}</strong>
         <span className={`pin-chip ${cls(status)}`}>{tr(status)}</span>
@@ -89,8 +125,13 @@ function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, 
             {tr('تسجيل مشارك جديد هنا')}
           </Button>
         )}
+        {onPay && holder && remaining > 0.0005 && (
+          <Button size="sm" onClick={onPay}>
+            {tr('💳 تسجيل دفعة')}
+          </Button>
+        )}
         {canBook && (
-          <Button size="sm" variant={holder ? 'primary' : 'outline'} onClick={onBook}>
+          <Button size="sm" variant={holder && !(onPay && remaining > 0.0005) ? 'primary' : 'outline'} onClick={onBook}>
             {holder ? tr('✏️ تعديل الحجز') : tr('+ حجز لمشارك مسجّل')}
           </Button>
         )}
@@ -102,7 +143,7 @@ function PinCard({ site, holder, status, money, canBook, tiers, onTier, onBook, 
       </div>
     </div>
   )
-  return sheet ? createPortal(card, document.body) : card
+  return createPortal(card, document.body)
 }
 
 /**
@@ -122,6 +163,8 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
   const [placing, setPlacing] = useState(false)
   const [picked, setPicked] = useState(null)
   const [aligning, setAligning] = useState(false)
+  const canPay = useCan('payments.write') && money
+  const [paying, setPaying] = useState(null) // exhibitor id
 
   const byId = new Map(exhibitors.map((e) => [e.id, e]))
   const all = sites.map((s) => {
@@ -314,6 +357,7 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
             <button
               key={s.id}
               type="button"
+              data-site={s.id}
               className={`pin ${cls(s.status)} ${placing ? 'pin-num' : s.status === 'متاح' ? 'pin-free' : 'pin-logo'} ${shown(s) ? '' : 'dim'} ${picked === s.id ? 'picked' : ''} ${current?.id === s.id ? 'active' : ''}`}
               style={{ left: `${s.map_x}%`, top: `${s.map_y}%`, ...(cell && !placing ? { width: `${cell.w}%`, height: `${cell.h}%`, aspectRatio: 'auto' } : {}) }}
               onClick={(e) => clickPin(e, s)}
@@ -338,12 +382,32 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
                 setActive(null)
                 onBook(current)
               }}
+              onPay={
+                canPay
+                  ? () => {
+                      setActive(null)
+                      setPaying(current.holder.id)
+                    }
+                  : null
+              }
               onRegister={() => navigate(`/register?exhibition=${current.exhibition_id}&site=${current.id}`)}
               onClose={() => setActive(null)}
             />
           )}
         </div>
       </div>
+
+      {paying && (
+        <PaymentForm
+          exhibitors={exhibitors}
+          exhibitorId={paying}
+          onClose={() => setPaying(null)}
+          onSaved={() => {
+            setPaying(null)
+            onChanged()
+          }}
+        />
+      )}
 
       {!placing && !placed.length && canManage && (
         <div className="alert alert-info mt-12 place-start">

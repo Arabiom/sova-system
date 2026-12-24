@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import Button from '../../components/Button.jsx'
 import ExhibitorForm from '../../components/ExhibitorForm.jsx'
 import { EmptyState } from '../../components/Feedback.jsx'
 import Panel from '../../components/Panel.jsx'
+import PaymentForm from '../../components/PaymentForm.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { balanceOf, newReference } from '../../lib/finance.js'
@@ -16,6 +16,7 @@ import { tr } from '../../lib/i18n.js'
 export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, clients, onChanged }) {
   const toast = useToast()
   const [editing, setEditing] = useState(null)
+  const [paying, setPaying] = useState(null) // { id } — id empty: pick the participant in the form
   const canPay = useCan('payments.write')
   const money = useCan('money.view') // marketing: names and details, no amounts
   const canEdit = useCanEdit() // a marketer edits only the participants they entered
@@ -39,9 +40,9 @@ export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, c
       action={
         <div className="row-actions">
           {canPay && (
-            <Link to="/finance?tab=income" className="btn btn-outline btn-sm">
+            <Button size="sm" variant="outline" onClick={() => setPaying({ id: '' })}>
               {tr('💳 تسجيل دفعة')}
-            </Link>
+            </Button>
           )}
           {canWrite && (
             <Button size="sm" onClick={() => setEditing({ form: { status: 'مبدئي', exhibition_id: exhibition.id }, id: null })}>
@@ -89,6 +90,11 @@ export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, c
                   </td>
                   <td>
                     <div className="row-actions">
+                      {canPay && money && balance > 0.0005 && (
+                        <Button size="sm" onClick={() => setPaying({ id: e.id })} title={tr('تسجيل دفعة من {0}', [e.brand])}>
+                          {tr('💳 دفعة')}
+                        </Button>
+                      )}
                       {money && (
                         <Button size="sm" variant="outline" onClick={() => printContract(e)} title={tr('طباعة عقد')}>
                           📄
@@ -115,6 +121,17 @@ export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, c
       </div>
       {!exhibitors.length && <EmptyState icon="🤝" text={tr('لا يوجد مشاركون بعد')} />}
 
+      {paying && (
+        <PaymentForm
+          exhibitors={exhibitors}
+          exhibitorId={paying.id || undefined}
+          onClose={() => setPaying(null)}
+          onSaved={() => {
+            setPaying(null)
+            onChanged()
+          }}
+        />
+      )}
       {editing && (
         <ExhibitorForm
           initial={editing.form}

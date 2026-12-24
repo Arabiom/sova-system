@@ -69,6 +69,15 @@ export const withoutVat = (gross) => Math.round((num(gross) / (1 + vatRate)) * 1
 /** What an exhibitor still owes on their contract. */
 export const balanceOf = (exhibitor) => num(exhibitor.contract) - num(exhibitor.paid)
 
+/** The payment type that fits an amount: the whole contract, the first part, a middle part or the last. */
+export function paymentTypeFor(exhibitor, amount) {
+  const paid = num(exhibitor?.paid)
+  const remaining = balanceOf(exhibitor || {})
+  if (!(amount > 0) || !(remaining > 0.0005)) return 'كامل'
+  if (amount >= remaining - 0.0005) return paid > 0.0005 ? 'أخيرة' : 'كامل'
+  return paid > 0.0005 ? 'جزئية' : 'مقدمة'
+}
+
 /** Booth capacity of an exhibition: the total entered on the exhibition, else the sum of its tiers. */
 export function boothCapacity(exhibition) {
   return num(exhibition.booths) || planningTiers(exhibition).reduce((t, x) => t + x.count, 0)
@@ -381,6 +390,26 @@ export const daysBetween = (today, date) => dayNumber(date) - dayNumber(today)
  * from DEADLINE_WARNING_DAYS before the deadline until the exhibition ends. Cancelled and
  * finished exhibitions are left out. Soonest first.
  */
+/**
+ * Participants whose stored paid total no longer matches their confirmed payments (it is kept as a
+ * running total, so an old edit, an import or a half-finished save can leave it off). Each entry
+ * has the stored `paid`, the `actual` sum of confirmed payments and the `diff` to apply.
+ */
+export function paidMismatches(exhibitors, payments) {
+  const sums = new Map()
+  for (const p of payments) {
+    if (!p.exhibitor_id || !isConfirmed(p)) continue
+    sums.set(p.exhibitor_id, (sums.get(p.exhibitor_id) || 0) + num(p.amount))
+  }
+  return exhibitors
+    .map((e) => {
+      const actual = baisa(Math.max(0, sums.get(e.id) || 0))
+      return { exhibitor: e, paid: baisa(num(e.paid)), actual, diff: baisa(actual - num(e.paid)) }
+    })
+    .filter((m) => Math.abs(m.diff) > 0.0005)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+}
+
 export function collectionAlerts(exhibitions, exhibitors, today) {
   return exhibitions
     .filter((ex) => ex.date_from && !['منتهي', 'ملغى'].includes(ex.status))

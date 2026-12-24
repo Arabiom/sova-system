@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TIERS } from '../constants.js'
-import { balanceOf, boothCapacity, exhibitionStats, groupTotals, summarize, tiersOf, vatOf, withVat } from '../finance.js'
+import { balanceOf, boothCapacity, paidMismatches, paymentTypeFor, exhibitionStats, groupTotals, summarize, tiersOf, vatOf, withVat } from '../finance.js'
 import { percent } from '../format.js'
 import { toExhibitionRow } from '../../api/exhibitions.js'
 import { toExhibitorRow } from '../../api/exhibitors.js'
@@ -169,5 +169,45 @@ describe('VAT off until the company registers', () => {
     } finally {
       setVatEnabled(true)
     }
+  })
+})
+
+describe('payment type follows the amount', () => {
+  const owes = { contract: 125, paid: 0 }
+  it('first part of a new contract is an advance, all of it is full', () => {
+    expect(paymentTypeFor(owes, 50)).toBe('مقدمة')
+    expect(paymentTypeFor(owes, 125)).toBe('كامل')
+  })
+  it('after something is paid: a middle part, then the last', () => {
+    expect(paymentTypeFor({ contract: 125, paid: 50 }, 25)).toBe('جزئية')
+    expect(paymentTypeFor({ contract: 125, paid: 50 }, 75)).toBe('أخيرة')
+  })
+  it('nothing owed or no amount yet stays full', () => {
+    expect(paymentTypeFor({ contract: 100, paid: 100 }, 10)).toBe('كامل')
+    expect(paymentTypeFor(owes, 0)).toBe('كامل')
+  })
+})
+
+describe('paid total checked against the payments', () => {
+  const exhibitors = [
+    { id: 'a', paid: 50 }, // matches
+    { id: 'b', paid: 0 }, // a payment never added to the total
+    { id: 'c', paid: 125 }, // total without any payment behind it
+    { id: 'd', paid: 30 }, // a pending payment does not count, a refund does
+  ]
+  const payments = [
+    { exhibitor_id: 'a', amount: 20 },
+    { exhibitor_id: 'a', amount: 30 },
+    { exhibitor_id: 'b', amount: 40 },
+    { exhibitor_id: 'd', amount: 50 },
+    { exhibitor_id: 'd', amount: -20 },
+    { exhibitor_id: 'd', amount: 99, status: 'بانتظار التأكيد' },
+  ]
+  it('lists only those that differ, biggest first, with the difference to apply', () => {
+    const list = paidMismatches(exhibitors, payments)
+    expect(list.map((m) => [m.exhibitor.id, m.paid, m.actual, m.diff])).toEqual([
+      ['c', 125, 0, -125],
+      ['b', 0, 40, 40],
+    ])
   })
 })
