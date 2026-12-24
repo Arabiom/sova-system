@@ -2573,4 +2573,11 @@ export default {
   "إغلاق {0} تذكيراً قديماً؟ ما زال قائماً منها تكتبه المراجعة القادمة مرة واحدة.": "Close {0} old reminders? Any still pending is written once by the next review.",
   "✅ أُغلقت التذكيرات القديمة": "✅ Old reminders closed",
   "🧹 إغلاق التذكيرات القديمة ({0})": "🧹 Close old reminders ({0})",
+  "المتبقي بعد هذه الدفعة": "Remaining after this payment",
+  "المتبقي كاملاً": "Full remaining",
+  "تسجيل دفعة من {0}": "Record a payment from {0}",
+  "نصف المتبقي": "Half the remaining",
+  "✅ مسدّد بالكامل": "✅ Fully paid",
+  "💳 دفعة": "💳 Payment",
+  "🔍 ابحث بالاسم أو الهاتف...": "🔍 Search by name or phone...",
 }

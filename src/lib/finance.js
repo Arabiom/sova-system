@@ -69,6 +69,15 @@ export const withoutVat = (gross) => Math.round((num(gross) / (1 + vatRate)) * 1
 /** What an exhibitor still owes on their contract. */
 export const balanceOf = (exhibitor) => num(exhibitor.contract) - num(exhibitor.paid)
 
+/** The payment type that fits an amount: the whole contract, the first part, a middle part or the last. */
+export function paymentTypeFor(exhibitor, amount) {
+  const paid = num(exhibitor?.paid)
+  const remaining = balanceOf(exhibitor || {})
+  if (!(amount > 0) || !(remaining > 0.0005)) return 'كامل'
+  if (amount >= remaining - 0.0005) return paid > 0.0005 ? 'أخيرة' : 'كامل'
+  return paid > 0.0005 ? 'جزئية' : 'مقدمة'
+}
+
 /** Booth capacity of an exhibition: the total entered on the exhibition, else the sum of its tiers. */
 export function boothCapacity(exhibition) {
   return num(exhibition.booths) || planningTiers(exhibition).reduce((t, x) => t + x.count, 0)
