@@ -14,8 +14,8 @@ import {
 } from '../api/companyExpenses.js'
 import { deleteExpense, listExpenses, listSites, listSponsors, setExpensePaid } from '../api/exhibitionFile.js'
 import { listExhibitions } from '../api/exhibitions.js'
-import { listExhibitors, updateExhibitor } from '../api/exhibitors.js'
-import { listPayments } from '../api/payments.js'
+import { adjustPaid, listExhibitors, updateExhibitor } from '../api/exhibitors.js'
+import { listPayments, recordPayment } from '../api/payments.js'
 import { CHEQUE_KIND, deleteObligation, listObligations, OBLIGATION_KINDS, obligationState, payObligation, postponeObligation, REFUND_KIND, reopenObligation, saveObligation, validateObligation } from '../api/obligations.js'
 import { contractOfExpense, duplicateSalaries, fetchSalaryWindow, listContracts, orphanSalaries, SALARY_CATEGORY } from '../api/contracts.js'
 import { listStaff } from '../api/staff.js'
@@ -40,7 +40,7 @@ import { useAuth, useCan } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { COMPANY, DEFAULT_TIERS } from '../lib/constants.js'
 import { downloadCsv } from '../lib/csv.js'
-import { allExpenses, collectionAlerts, combineFinancials, commitments, companyOverview, daysBetween, exhibitionFinancials, EXPENSE_KINDS, isConfirmed, ledger, isPlanning, monthlyFlow, paymentDeadline, receivables, sumBy, vatEnabled, withoutPlanning } from '../lib/finance.js'
+import { allExpenses, collectionAlerts, combineFinancials, commitments, companyOverview, daysBetween, exhibitionFinancials, EXPENSE_KINDS, isConfirmed, ledger, isPlanning, monthlyFlow, paidMismatches, paymentDeadline, receivables, sumBy, vatEnabled, withoutPlanning } from '../lib/finance.js'
 import { exhibitionLabel, exhibitionTitle, formatDate, formatOMR, num, percent, todayISO } from '../lib/format.js'
 import { useData } from '../lib/useData.js'
 import { normalizePhone, openWhatsApp, paymentReminderMessage, toRecipient } from '../lib/whatsapp.js'
@@ -1524,8 +1524,112 @@ function Ledger({ data }) {
 /** Old tab names (links saved before the finance centre) → the current ones. */
 const TAB_ALIASES = { plan: 'exhibitions', 'exhibition-expenses': 'expenses', 'company-expenses': 'expenses', sales: 'income' }
 
+/**
+ * Participants whose stored paid total drifted from their confirmed payments: list them and set the
+ * total back to what the payments add up to (the payments are the record; nothing else changes).
+ */
+function ReconcileModal({ mismatches, exhibitions, canFix, onClose, onFixed }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const exhibitionOf = (id) => exhibitions.find((x) => x.id === id)
+  // Stored paid above the payments: either the money came in without a receipt (record it, and the
+  // total stays), or the total is simply wrong (lower it). Only the person who knows can say which.
+  const safe = mismatches.filter((m) => m.diff > 0)
+  const fix = async (list) => {
+    setBusy(true)
+    try {
+      for (const m of list) await adjustPaid(m.exhibitor.id, m.diff)
+      toast(tr('✅ صُحّح المدفوع لـ {0} مشارك حسب سجل الدفعات', [list.length]))
+      onFixed()
+    } catch (err) {
+      toast(err.message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const receipt = async (m) => {
+    if (!confirm(tr('تسجيل دفعة بمبلغ {0} لـ {1} بتاريخ اليوم (المبلغ وصل سابقاً بدون إيصال)؟', [formatOMR(-m.diff), m.exhibitor.brand]))) return
+    setBusy(true)
+    try {
+      const { invoice_no: invoice } = await recordPayment({ exhibitor_id: m.exhibitor.id, amount: -m.diff, type: 'جزئية', method: 'نقد', date: todayISO(), note: tr('تسوية: مبلغ مسجّل سابقاً بدون إيصال') })
+      await adjustPaid(m.exhibitor.id, m.diff) // the payment added it again; the total was already right
+      toast(tr('✅ سُجّل إيصال {0}', [invoice]))
+      onFixed()
+    } catch (err) {
+      toast(err.message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      title={tr('مطابقة المدفوع مع سجل الدفعات')}
+      subtitle={tr('{0} مشارك', [mismatches.length])}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {tr('إغلاق')}
+          </Button>
+          {canFix && safe.length > 0 && (
+            <Button disabled={busy} onClick={() => confirm(tr('رفع المدفوع لـ {0} مشارك ليساوي دفعاتهم المسجلة؟', [safe.length])) && fix(safe)}>
+              {busy ? tr('جاري...') : tr('✓ تصحيح الناقص ({0})', [safe.length])}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="alert alert-info small">
+        {tr('«المدفوع» على كل مشارك مجموع محفوظ يتغير مع كل دفعة. إذا اختلف عن مجموع دفعاته المؤكدة في «الإيرادات والدفعات» يظهر المتبقي والمتأخرات خطأً. لا يُحذف أي شيء: إذا كان المسجّل أكبر من الدفعات اختر «وصل» (يُنشأ إيصال بالفرق) أو «لم يصل» (يُخفَّض المدفوع).')}
+      </div>
+      {!mismatches.length ? (
+        <div className="alert alert-success">{tr('✅ كل المشاركين مطابقون لسجل الدفعات')}</div>
+      ) : (
+        <div className="reconcile-list">
+          {mismatches.map((m) => (
+            <div key={m.exhibitor.id} className="reconcile-item">
+              <div>
+                <div className="strong">{tr(m.exhibitor.brand)}</div>
+                <div className="muted tiny">{exhibitionLabel(exhibitionOf(m.exhibitor.exhibition_id))}</div>
+              </div>
+              <div className="reconcile-nums small">
+                <span>
+                  {tr('المسجّل')}: <strong>{formatOMR(m.paid)}</strong>
+                </span>
+                <span>
+                  {tr('حسب الدفعات')}: <strong>{formatOMR(m.actual)}</strong>
+                </span>
+                <span className={m.diff < 0 ? 'text-dng' : 'text-suc'}>
+                  {tr('الفرق')}: <strong>{m.diff > 0 ? '+' : ''}{formatOMR(m.diff)}</strong>
+                </span>
+              </div>
+              {canFix && (
+                <div className="row-actions">
+                  {m.diff < 0 && (
+                    <Button size="sm" disabled={busy} onClick={() => receipt(m)} title={tr('المبلغ وصل فعلاً لكن لم تُسجَّل له دفعة')}>
+                      {tr('وصل: سجّل إيصالاً')}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => (m.diff > 0 || confirm(tr('خفض مدفوع {0} من {1} إلى {2}؟ استخدمه فقط إذا كان المبلغ لم يصل فعلاً.', [m.exhibitor.brand, formatOMR(m.paid), formatOMR(m.actual)]))) && fix([m])}
+                  >
+                    {m.diff > 0 ? tr('تصحيح') : tr('لم يصل: خفّض المدفوع')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 /** Things that need someone's attention, each opening the tab that deals with it. */
-function Attention({ data, o, go, today: day }) {
+function Attention({ data, o, go, today: day, mismatches = [], onReconcile }) {
   const alerts = collectionAlerts(data.exhibitions, data.exhibitors, day)
   const pendingPayments = data.payments.filter((p) => !isConfirmed(p))
   const pendingClaims = data.staffExpenses.filter((x) => x.status === 'بانتظار المراجعة')
@@ -1544,6 +1648,12 @@ function Attention({ data, o, go, today: day }) {
       text: `⏰ ${exhibitionTitle(a.exhibition)} — ${a.overdue ? tr('تجاوز آخر موعد لتحصيل الرسوم ({0})', [formatDate(a.deadline)]) : tr('آخر موعد لتحصيل كل الرسوم {0} (بعد {1} يوم)', [formatDate(a.deadline), a.daysLeft])} — ${tr('{0} مشارك عليهم {1}', [a.owing.length, formatOMR(a.remaining)])}`,
       open: () => go('receivables', { exhibition: a.exhibition.id }),
     })),
+    mismatches.length && {
+      key: 'mm',
+      tone: 'danger',
+      text: `⚠️ ${tr('{0} مشارك «المدفوع» المسجّل عليه لا يطابق مجموع دفعاته — لذلك يظهر المتبقي والمتأخرات بشكل خاطئ. راجع وصحّح', [mismatches.length])}`,
+      open: onReconcile,
+    },
     pendingPayments.length && {
       key: 'pp',
       tone: 'warning',
@@ -1620,6 +1730,7 @@ export default function Finance() {
   const [focus, setFocus] = useState({ exhibition: params.get('exhibition') || state?.exhibition || 'all' })
   const canManage = useCan('payments.write') // admin + finance; the viewer only reads
   const canRemind = useCan('data.write')
+  const [reconciling, setReconciling] = useState(false)
 
   const go = (id, extra = {}) => {
     setFocus({ exhibition: 'all', ...extra })
@@ -1634,6 +1745,7 @@ export default function Finance() {
   const live = withoutPlanning(data)
   const o = companyOverview(live)
   const flow = monthlyFlow(live)
+  const mismatches = paidMismatches(data.exhibitors, data.payments)
 
   return (
     <>
@@ -1649,7 +1761,7 @@ export default function Finance() {
 
       {tab === 'overview' && (
         <>
-          <Attention data={live} o={o} go={go} today={omanDay()} />
+          <Attention data={live} o={o} go={go} today={omanDay()} mismatches={mismatches} onReconcile={() => setReconciling(true)} />
           <PlannedNote planned={live.planned} go={go} />
           <div className="section-label">{tr('ما عليك دفعه')}</div>
           <CommitmentCards c={commitments(live, omanDay())} fixed={monthlyFixedTotal(live.companyExpenses, omanDay())} go={go} />
@@ -1657,6 +1769,18 @@ export default function Finance() {
         </>
       )}
       {tab === 'commitments' && <Commitments data={live} today={omanDay()} canManage={canManage} reload={reload} go={go} />}
+      {reconciling && (
+        <ReconcileModal
+          mismatches={mismatches}
+          exhibitions={data.exhibitions}
+          canFix={canManage}
+          onClose={() => setReconciling(false)}
+          onFixed={() => {
+            setReconciling(false)
+            reload()
+          }}
+        />
+      )}
       {tab === 'income' && <Sales embedded onChanged={reload} />}
       {tab === 'receivables' && <Receivables key={focus.exhibition} data={live} canRemind={canRemind} initialScope={focus.exhibition} />}
       {tab === 'expenses' && <AllExpenses data={live} canManage={canManage} reload={reload} go={go} initialKind={focus.kind || ''} initialState={focus.state || ''} key={`${focus.kind || ''}|${focus.state || ''}`} />}

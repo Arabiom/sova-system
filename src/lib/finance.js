@@ -390,6 +390,26 @@ export const daysBetween = (today, date) => dayNumber(date) - dayNumber(today)
  * from DEADLINE_WARNING_DAYS before the deadline until the exhibition ends. Cancelled and
  * finished exhibitions are left out. Soonest first.
  */
+/**
+ * Participants whose stored paid total no longer matches their confirmed payments (it is kept as a
+ * running total, so an old edit, an import or a half-finished save can leave it off). Each entry
+ * has the stored `paid`, the `actual` sum of confirmed payments and the `diff` to apply.
+ */
+export function paidMismatches(exhibitors, payments) {
+  const sums = new Map()
+  for (const p of payments) {
+    if (!p.exhibitor_id || !isConfirmed(p)) continue
+    sums.set(p.exhibitor_id, (sums.get(p.exhibitor_id) || 0) + num(p.amount))
+  }
+  return exhibitors
+    .map((e) => {
+      const actual = baisa(Math.max(0, sums.get(e.id) || 0))
+      return { exhibitor: e, paid: baisa(num(e.paid)), actual, diff: baisa(actual - num(e.paid)) }
+    })
+    .filter((m) => Math.abs(m.diff) > 0.0005)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+}
+
 export function collectionAlerts(exhibitions, exhibitors, today) {
   return exhibitions
     .filter((ex) => ex.date_from && !['منتهي', 'ملغى'].includes(ex.status))
