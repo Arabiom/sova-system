@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TIERS } from '../constants.js'
-import { balanceOf, boothCapacity, paidMismatches, paymentTypeFor, exhibitionStats, groupTotals, summarize, tiersOf, vatOf, withVat } from '../finance.js'
+import { balanceOf, boothCapacity, paidMismatches, planPaidChange, paymentTypeFor, exhibitionStats, groupTotals, summarize, tiersOf, vatOf, withVat } from '../finance.js'
 import { percent } from '../format.js'
 import { toExhibitionRow } from '../../api/exhibitions.js'
 import { toExhibitorRow } from '../../api/exhibitors.js'
@@ -209,5 +209,36 @@ describe('paid total checked against the payments', () => {
       ['c', 125, 0, -125],
       ['b', 0, 40, 40],
     ])
+  })
+})
+
+describe('setting a paid total through the payment log', () => {
+  const pays = [
+    { id: 'old', amount: 100, date: '2026-12-01' },
+    { id: 'new', amount: 60, date: '2026-12-10' },
+    { id: 'pend', amount: 40, date: '2026-12-12', status: 'بانتظار التأكيد' },
+  ]
+  it('160 → 100 removes the newest payment of 60', () => {
+    const plan = planPaidChange({ paid: 160, payments: pays, target: 100 })
+    expect(plan.steps).toEqual([{ kind: 'delete', payment: pays[1] }])
+  })
+  it('160 → 130 lowers the newest payment instead', () => {
+    expect(planPaidChange({ paid: 160, payments: pays, target: 130 }).steps).toEqual([{ kind: 'edit', payment: pays[1], amount: 30 }])
+  })
+  it('160 → 50 removes the newest and lowers the older one', () => {
+    expect(planPaidChange({ paid: 160, payments: pays, target: 50 }).steps).toEqual([
+      { kind: 'delete', payment: pays[1] },
+      { kind: 'edit', payment: pays[0], amount: 50 },
+    ])
+  })
+  it('raising adds one settlement payment', () => {
+    expect(planPaidChange({ paid: 160, payments: pays, target: 200 }).steps).toEqual([{ kind: 'add', amount: 40 }])
+  })
+  it('a stored total that drifted is set back first', () => {
+    const plan = planPaidChange({ paid: 160, payments: [], target: 100 })
+    expect(plan.steps).toEqual([{ kind: 'sync', delta: -160 }, { kind: 'add', amount: 100 }])
+  })
+  it('no change, no steps', () => {
+    expect(planPaidChange({ paid: 160, payments: pays, target: 160 }).steps).toEqual([])
   })
 })

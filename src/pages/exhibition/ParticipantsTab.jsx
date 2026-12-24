@@ -3,6 +3,7 @@ import Button from '../../components/Button.jsx'
 import ExhibitorForm from '../../components/ExhibitorForm.jsx'
 import { EmptyState } from '../../components/Feedback.jsx'
 import Panel from '../../components/Panel.jsx'
+import ParticipantMoney from '../../components/ParticipantMoney.jsx'
 import PaymentForm from '../../components/PaymentForm.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
@@ -16,6 +17,7 @@ import { tr } from '../../lib/i18n.js'
 export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, clients, onChanged }) {
   const toast = useToast()
   const [editing, setEditing] = useState(null)
+  const [editingMoney, setEditingMoney] = useState(null) // exhibitor
   const [paying, setPaying] = useState(null) // { id } — id empty: pick the participant in the form
   const canPay = useCan('payments.write')
   const money = useCan('money.view') // marketing: names and details, no amounts
@@ -95,6 +97,11 @@ export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, c
                           {tr('💳 دفعة')}
                         </Button>
                       )}
+                      {money && canWrite && canEdit(e) && (
+                        <Button size="sm" variant="outline" onClick={() => setEditingMoney(e)} title={tr('تعديل العقد والمدفوع')}>
+                          💰
+                        </Button>
+                      )}
                       {money && (
                         <Button size="sm" variant="outline" onClick={() => printContract(e)} title={tr('طباعة عقد')}>
                           📄
@@ -121,6 +128,16 @@ export default function ParticipantsTab({ exhibition, exhibitions, exhibitors, c
       </div>
       {!exhibitors.length && <EmptyState icon="🤝" text={tr('لا يوجد مشاركون بعد')} />}
 
+      {editingMoney && (
+        <ParticipantMoney
+          exhibitor={editingMoney}
+          onClose={() => setEditingMoney(null)}
+          onSaved={() => {
+            setEditingMoney(null)
+            onChanged()
+          }}
+        />
+      )}
       {paying && (
         <PaymentForm
           exhibitors={exhibitors}

@@ -410,6 +410,38 @@ export function paidMismatches(exhibitors, payments) {
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
 }
 
+/**
+ * How to bring a participant's paid total to `target` while the payment log stays the record:
+ *  - `sync`: the stored total first goes back to what the confirmed payments add up to;
+ *  - `add`: a settlement payment for what is missing;
+ *  - `edit` / `delete`: the newest confirmed payments are lowered (or removed) by what is too much.
+ * Pending payments and refunds are never touched. Steps run in the order given.
+ */
+export function planPaidChange({ paid, payments, target }) {
+  const confirmed = payments.filter((p) => isConfirmed(p))
+  const actual = baisa(Math.max(0, confirmed.reduce((t, p) => t + num(p.amount), 0)))
+  const want = baisa(Math.max(0, num(target)))
+  const steps = []
+  if (Math.abs(actual - num(paid)) > 0.0005) steps.push({ kind: 'sync', delta: baisa(actual - num(paid)) })
+  if (want > actual + 0.0005) steps.push({ kind: 'add', amount: baisa(want - actual) })
+  let over = baisa(actual - want)
+  const newest = confirmed
+    .filter((p) => num(p.amount) > 0)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))
+  for (const p of newest) {
+    if (over <= 0.0005) break
+    const amount = num(p.amount)
+    if (amount <= over + 0.0005) {
+      steps.push({ kind: 'delete', payment: p })
+      over = baisa(over - amount)
+    } else {
+      steps.push({ kind: 'edit', payment: p, amount: baisa(amount - over) })
+      over = 0
+    }
+  }
+  return { actual, target: want, steps, short: over > 0.0005 ? over : 0 }
+}
+
 export function collectionAlerts(exhibitions, exhibitors, today) {
   return exhibitions
     .filter((ex) => ex.date_from && !['منتهي', 'ملغى'].includes(ex.status))
