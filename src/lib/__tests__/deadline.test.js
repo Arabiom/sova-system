@@ -4,9 +4,9 @@ import { collectionAlerts, daysBetween, paymentDeadline } from '../finance.js'
 const ex = (id, date_from, date_to = date_from, status = 'قادم') => ({ id, date_from, date_to, status })
 
 describe('collection deadline', () => {
-  it('is 10 days before opening, across month ends', () => {
-    expect(paymentDeadline(ex(1, '2026-11-05'))).toBe('2026-10-26')
-    expect(paymentDeadline(ex(1, '2026-03-05'))).toBe('2026-02-23')
+  it('is the first day of the exhibition', () => {
+    expect(paymentDeadline(ex(1, '2026-11-05'))).toBe('2026-11-05')
+    expect(paymentDeadline(ex(1, '2026-03-01T10:00:00'))).toBe('2026-03-01')
     expect(paymentDeadline({ date_from: '' })).toBe('')
     expect(paymentDeadline(null)).toBe('')
   })
@@ -18,7 +18,7 @@ describe('collection deadline', () => {
 
   it('warns from a week before the deadline until the exhibition ends, only while money is owed', () => {
     const exhibitions = [
-      ex('near', '2026-11-05', '2026-11-08'), // deadline 26/10
+      ex('near', '2026-11-05', '2026-11-08'), // deadline 05/11 (opening day)
       ex('far', '2026-12-20'),
       ex('paid', '2026-11-01'),
       ex('cancelled', '2026-11-01', '2026-11-02', 'ملغى'),
@@ -33,12 +33,12 @@ describe('collection deadline', () => {
       { exhibition_id: 'cancelled', contract: 150, paid: 0 },
       { exhibition_id: 'over', contract: 150, paid: 0 },
     ]
-    expect(collectionAlerts(exhibitions, exhibitors, '2026-10-18')).toEqual([])
-    const [a] = collectionAlerts(exhibitions, exhibitors, '2026-10-20')
+    expect(collectionAlerts(exhibitions, exhibitors, '2026-10-28')).toEqual([])
+    const [a] = collectionAlerts(exhibitions, exhibitors, '2026-10-30')
     expect(a.exhibition.id).toBe('near')
-    expect(a).toMatchObject({ deadline: '2026-10-26', daysLeft: 6, daysToOpen: 16, overdue: false, remaining: 275 })
+    expect(a).toMatchObject({ deadline: '2026-11-05', daysLeft: 6, daysToOpen: 6, overdue: false, remaining: 275 })
     expect(a.owing).toHaveLength(2)
-    expect(collectionAlerts(exhibitions, exhibitors, '2026-10-30')[0]).toMatchObject({ overdue: true, daysLeft: -4 })
+    expect(collectionAlerts(exhibitions, exhibitors, '2026-11-07')[0]).toMatchObject({ overdue: true, daysLeft: -2 })
     expect(collectionAlerts(exhibitions, exhibitors, '2026-11-09')).toEqual([])
   })
 })
