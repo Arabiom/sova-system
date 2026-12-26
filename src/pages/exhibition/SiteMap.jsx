@@ -12,7 +12,7 @@ import { useToast } from '../../context/ToastContext.jsx'
 import { COMPANY } from '../../lib/constants.js'
 import { formatOMR, num } from '../../lib/format.js'
 import { tr } from '../../lib/i18n.js'
-import { alignPositions, askNewTier, cellSize, NEW_TIER, siteStatus } from '../../lib/sites.js'
+import { alignPositions, askNewTier, cellSize, findOnMap, NEW_TIER, siteStatus } from '../../lib/sites.js'
 import { useData } from '../../lib/useData.js'
 import { openWhatsApp } from '../../lib/whatsapp.js'
 
@@ -173,6 +173,7 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
   const [paying, setPaying] = useState(null) // exhibitor id
   const [editingMoney, setEditingMoney] = useState(null) // exhibitor id
   const canMoney = useCan('data.write') && money
+  const [query, setQuery] = useState('')
 
   const byId = new Map(exhibitors.map((e) => [e.id, e]))
   const all = sites.map((s) => {
@@ -184,7 +185,15 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
   const unplaced = all.filter((s) => s.map_x == null)
   const counts = Object.fromEntries(STATUSES.map((st) => [st, all.filter((s) => s.status === st).length]))
   const free = counts['متاح']
-  const shown = (s) => filter === 'all' || (filter === 'free' ? s.status === 'متاح' : s.status !== 'متاح')
+  // Search: who is where (brand, manager, phone or site number); the matching sites stand out.
+  const found = query.trim() ? findOnMap(exhibitors, all, query) : null
+  const foundIds = found && new Set(found.flatMap((r) => r.sites.map((s) => s.id)))
+  const shown = (s) => (foundIds ? foundIds.has(s.id) : filter === 'all' || (filter === 'free' ? s.status === 'متاح' : s.status !== 'متاح'))
+  const goTo = (site) => {
+    if (site.map_x == null) return
+    setActive({ id: site.id, pinned: true })
+    requestAnimationFrame(() => document.querySelector(`[data-site="${site.id}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }))
+  }
   const current = active && all.find((s) => s.id === active.id && s.map_x != null)
   // Each site covers its cell on the map: sized from the spacing of the placed rows and columns.
   const cell = cellSize(placed.map((s) => ({ x: s.map_x, y: s.map_y })))
@@ -330,6 +339,60 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
           )}
         </div>
       ) : (
+        <>
+        <div className="sitemap-search">
+          <input
+            className="input"
+            type="search"
+            enterKeyHint="search"
+            placeholder={tr('🔍 ابحث عن مشارك: الاسم، المسؤول، الجوال أو رقم الموقع')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              const first = found?.find((r) => r.sites.some((s) => s.map_x != null))
+              if (e.key === 'Enter' && first) goTo(first.sites.find((s) => s.map_x != null))
+            }}
+          />
+          {found && (
+            <div className="sitemap-results">
+              {found.length === 0 && <div className="muted small">{tr('لا يوجد مشارك بهذا الاسم أو الرقم')}</div>}
+              {found.slice(0, 8).map((r, i) => {
+                const e = r.exhibitor
+                const first = r.sites.find((s) => s.map_x != null) || r.sites[0]
+                const remaining = e ? Math.max(0, num(e.contract) - num(e.paid)) : 0
+                return (
+                  <button key={e?.id || first?.id || i} type="button" className="sitemap-result" disabled={!first || first.map_x == null} onClick={() => first && goTo(first)}>
+                    <span className="sitemap-result-site">
+                      {r.sites.length ? tr('الموقع {0}', [r.sites.map((s) => s.number).join(tr('، '))]) : tr('بدون موقع')}
+                    </span>
+                    <span className="sitemap-result-body">
+                      <strong>{e ? tr(e.brand) : tr('متاح')}</strong>
+                      {e && (
+                        <span className="muted small">
+                          {[e.manager, e.category && tr(e.category)].filter(Boolean).join(' • ')}
+                          {e.phone && (
+                            <>
+                              {e.manager || e.category ? ' • ' : ''}
+                              <bdi dir="ltr" className="nowrap">{e.phone}</bdi>
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {e && money && (
+                        <span className="small">
+                          {tr('العقد {0} • المدفوع {1} • المتبقي {2}', [formatOMR(e.contract), formatOMR(e.paid), formatOMR(remaining)])}
+                        </span>
+                      )}
+                      {first && first.map_x == null && <span className="muted small">{tr('لم يُوضع موقعه على الخارطة بعد')}</span>}
+                    </span>
+                    {first && <span className={`pin-chip ${cls(first.status)}`}>{tr(first.status)}</span>}
+                  </button>
+                )
+              })}
+              {found.length > 8 && <div className="muted small">{tr('و{0} نتائج أخرى — اكتب أكثر لتضييق البحث', [found.length - 8])}</div>}
+            </div>
+          )}
+        </div>
         <div className="sitemap-toolbar">
           <div className="sitemap-legend">
             {STATUSES.map((st) => (
@@ -347,6 +410,7 @@ export default function SiteMap({ path, sites, exhibitors, tiers = [], canManage
             ))}
           </div>
         </div>
+        </>
       )}
 
       <div className="sitemap-zoom">

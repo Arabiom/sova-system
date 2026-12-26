@@ -222,3 +222,51 @@ export function askNewTier() {
   if (!(price > 0)) return null
   return { name, price, key: `${name}|${price}` }
 }
+
+/** Text folded for search: case, Arabic letter forms (أ/إ/آ, ة, ى), diacritics and Arabic digits. */
+export const searchKey = (text) =>
+  String(text ?? '')
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[ءئؤ]/g, 'ء') // براءة = برائة
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const digitsOf = (text) => {
+  const d = String(text ?? '').replace(/\D/g, '').replace(/^00/, '')
+  return d.length > 8 && d.startsWith('968') ? d.slice(3) : d
+}
+
+/**
+ * Who is where: participants whose brand, manager, company, phone, email or activity matches the
+ * query, each with the sites they hold (sorted). A short number also finds the site with that
+ * number, free ones included. Each result: { exhibitor | null, sites }.
+ */
+export function findOnMap(exhibitors, sites, query) {
+  const q = searchKey(query)
+  if (!q) return []
+  const digits = searchKey(query).replace(/\D/g, '')
+  const isNumber = /^\d{1,3}$/.test(q)
+  const sitesOf = (id) => sites.filter((s) => s.exhibitor_id === id).sort((a, b) => (+a.number || 0) - (+b.number || 0))
+  const results = []
+  const seen = new Set()
+  if (isNumber) {
+    for (const s of sites.filter((x) => String(x.number) === q)) {
+      const holder = exhibitors.find((e) => e.id === s.exhibitor_id) || null
+      if (holder) seen.add(holder.id)
+      results.push({ exhibitor: holder, sites: holder ? sitesOf(holder.id) : [s] })
+    }
+  }
+  for (const e of exhibitors) {
+    if (seen.has(e.id)) continue
+    const text = searchKey([e.brand, e.manager, e.company, e.email, e.category].filter(Boolean).join(' '))
+    const phone = digitsOf(e.phone)
+    if (text.includes(q) || (digits.length >= 4 && phone.includes(digits))) results.push({ exhibitor: e, sites: sitesOf(e.id) })
+  }
+  return results
+}

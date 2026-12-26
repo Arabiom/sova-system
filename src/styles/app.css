@@ -5473,3 +5473,52 @@ body {
   display: grid;
   gap: 4px;
 }
+
+.sitemap-search {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sitemap-results {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  overflow: auto;
+}
+.sitemap-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sitemap-result:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.sitemap-result:not(:disabled):hover {
+  border-color: var(--gold);
+}
+.sitemap-result-site {
+  flex: none;
+  min-width: 72px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--gold-p);
+  color: var(--gold-d);
+  font-weight: 700;
+  text-align: center;
+}
+.sitemap-result-body {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
