@@ -6,7 +6,7 @@ import { findSamePayment, recordPayment } from '../api/payments.js'
 import { confirmIfPaid } from '../api/registration.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { BOOTH_SIZES, CATEGORIES, EXHIBITOR_STATUSES, PAYMENT_METHODS } from '../lib/constants.js'
-import { daysBetween, paymentDeadline, PAYMENT_DEADLINE_DAYS, vatEnabled, withVat } from '../lib/finance.js'
+import { daysBetween, paymentDeadline, vatEnabled, withVat } from '../lib/finance.js'
 import { exhibitionLabel, formatDate, formatOMR, num } from '../lib/format.js'
 import { omanDay } from '../lib/team.js'
 import { packagesOf } from '../lib/packages.js'
@@ -261,7 +261,7 @@ export default function ExhibitorForm({ initial, id, exhibitions, clients = [], 
           </div>
           {deadline && (
             <div className={`small mt-8 ${remaining > 0.0005 && daysLeft < 0 ? 'text-dng strong' : remaining > 0.0005 && daysLeft <= 7 ? 'text-wrn strong' : 'muted'}`}>
-              ⏰ {tr('آخر موعد لتحصيل كل الرسوم: {0} ({1} أيام قبل الافتتاح)', [formatDate(deadline), PAYMENT_DEADLINE_DAYS])}
+              ⏰ {tr('آخر موعد لتحصيل كل الرسوم: {0} (أول يوم في المعرض)', [formatDate(deadline)])}
               {remaining > 0.0005 && (daysLeft < 0 ? ` — ${tr('تجاوز الموعد بـ {0} يوم', [-daysLeft])}` : ` — ${tr('باقي {0} يوم', [daysLeft])}`)}
             </div>
           )}

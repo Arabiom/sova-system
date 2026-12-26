@@ -2614,4 +2614,6 @@ export default {
   "— بانتظار التأكيد": "— awaiting confirmation",
   "✅ حُفظ: العقد {0} • المدفوع {1} • المتبقي {2}": "✅ Saved: contract {0} • paid {1} • remaining {2}",
   "💰 تعديل العقد والمدفوع": "💰 Edit contract and paid",
+  "آخر موعد لتحصيل كل الرسوم: {0} (أول يوم في المعرض)": "Deadline to collect all fees: {0} (the first day of the exhibition)",
+  "أول يوم في المعرض": "The first day of the exhibition",
 }

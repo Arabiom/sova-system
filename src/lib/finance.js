@@ -367,8 +367,8 @@ export function monthlyFlow({ payments = [], sponsors = [], expenses = [], compa
 }
 
 // ── Collection deadline ─────────────────────────────────────────────────────
-/** Every fee must be collected this many days before an exhibition opens. */
-export const PAYMENT_DEADLINE_DAYS = 10
+/** Every fee must be collected by the exhibition's first day (0 = the opening day itself). */
+export const PAYMENT_DEADLINE_DAYS = 0
 /** The dashboard starts warning this many days before the deadline. */
 export const DEADLINE_WARNING_DAYS = 7
 

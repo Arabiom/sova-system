@@ -6,7 +6,7 @@
 
 import { COMPANY, participationTerms } from './constants.js'
 import { boothNoteOf, packageOf } from './packages.js'
-import { isConfirmed, occupancyOf, PAYMENT_DEADLINE_DAYS, paymentDeadline, registrationTotals, summarize, vatEnabled, vatOf, withVat } from './finance.js'
+import { isConfirmed, occupancyOf, paymentDeadline, registrationTotals, summarize, vatEnabled, vatOf, withVat } from './finance.js'
 import { fixed3, monthOf, num } from './format.js'
 import { tiersFromSites } from './sites.js'
 import { inArabic } from './i18n.js'
@@ -136,7 +136,7 @@ async function renderPdf(html, filename, { onePage = false, fitPages = false } =
 function deadlineLine(exhibition, owed) {
   const deadline = paymentDeadline(exhibition)
   if (!deadline || owed <= 0.0005) return ''
-  return `<div style="font-size:11px;font-weight:700;color:#B42318;margin-top:4px">آخر موعد لسداد كامل المبلغ: ${bdi(formatDayMonthYear(deadline))} (قبل الافتتاح بـ ${bdi(PAYMENT_DEADLINE_DAYS)} أيام)</div>`
+  return `<div style="font-size:11px;font-weight:700;color:#B42318;margin-top:4px">آخر موعد لسداد كامل المبلغ: ${bdi(formatDayMonthYear(deadline))} (أول يوم في المعرض)</div>`
 }
 
 const safeName = (value) => String(value || 'SOVA').trim().replace(/[\s/\\?%*:|"<>]+/g, '-')
