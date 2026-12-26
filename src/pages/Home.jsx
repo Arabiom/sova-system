@@ -182,27 +182,36 @@ function useMotion(root) {
       )
       items.forEach((n) => io.observe(n))
     }
+    // endless decorative motion rests while its section is off screen
+    const hero = el.querySelector('.h-hero')
+    const bar = el.querySelector('.h-progress')
+    let off
+    if ('IntersectionObserver' in window) {
+      off = new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)))
+      el.querySelectorAll('.h-hero, .h-marquee').forEach((n) => off.observe(n))
+    }
     let raf = 0
     const onScroll = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
         const y = window.scrollY
         const max = document.documentElement.scrollHeight - window.innerHeight
-        el.style.setProperty('--progress', max > 0 ? (y / max).toFixed(4) : 0)
+        bar?.style.setProperty('--progress', max > 0 ? (y / max).toFixed(4) : 0)
         el.classList.toggle('is-scrolled', y > 24)
-        if (!still) el.style.setProperty('--hero-y', `${Math.min(y, 900) * 0.18}px`)
+        if (!still && y < 1200) hero?.style.setProperty('--hero-y', `${Math.min(y, 900) * 0.18}px`)
       })
     }
     const onMove = (e) => {
-      if (still) return
-      el.style.setProperty('--mx', (e.clientX / window.innerWidth - 0.5).toFixed(3))
-      el.style.setProperty('--my', (e.clientY / window.innerHeight - 0.5).toFixed(3))
+      if (still || e.pointerType !== 'mouse' || hero?.classList.contains('is-off')) return
+      hero?.style.setProperty('--mx', (e.clientX / window.innerWidth - 0.5).toFixed(3))
+      hero?.style.setProperty('--my', (e.clientY / window.innerHeight - 0.5).toFixed(3))
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pointermove', onMove, { passive: true })
     return () => {
       io?.disconnect()
+      off?.disconnect()
       cancelAnimationFrame(raf)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pointermove', onMove)
