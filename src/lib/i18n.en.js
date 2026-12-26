@@ -2616,4 +2616,10 @@ export default {
   "💰 تعديل العقد والمدفوع": "💰 Edit contract and paid",
   "آخر موعد لتحصيل كل الرسوم: {0} (أول يوم في المعرض)": "Deadline to collect all fees: {0} (the first day of the exhibition)",
   "أول يوم في المعرض": "The first day of the exhibition",
+  "العقد {0} • المدفوع {1} • المتبقي {2}": "Contract {0} • paid {1} • remaining {2}",
+  "بدون موقع": "No site",
+  "لا يوجد مشارك بهذا الاسم أو الرقم": "No participant with this name or number",
+  "لم يُوضع موقعه على الخارطة بعد": "Not placed on the map yet",
+  "و{0} نتائج أخرى — اكتب أكثر لتضييق البحث": "and {0} more — type more to narrow the search",
+  "🔍 ابحث عن مشارك: الاسم، المسؤول، الجوال أو رقم الموقع": "🔍 Find a participant: name, manager, phone or site number",
 }
